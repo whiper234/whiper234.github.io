@@ -13,6 +13,7 @@
             --text-color:#222;
             --checker-light:#e0e0e0;
             --checker-dark:#ccc;
+            --shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
         [data-theme="dark"]{
             --bg-color:#1e1e1e;
@@ -21,8 +22,9 @@
             --text-color:#eee;
             --checker-light:#3a3a3a;
             --checker-dark:#2a2a2a;
+            --shadow: 0 2px 4px rgba(0,0,0,0.3);
         }
-        * { box-sizing: border-box; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -43,6 +45,7 @@
             justify-content: space-between;
             z-index: 11;
             flex-shrink: 0;
+            box-shadow: var(--shadow);
         }
         .mobile-header button {
             padding: 8px 12px;
@@ -50,10 +53,10 @@
             background: var(--panel-bg);
             color: var(--text-color);
             border: 1px solid var(--border-color);
-            border-radius: 4px;
+            border-radius: 6px;
             cursor: pointer;
         }
-        .mobile-header .header-actions { display: flex; gap: 6px; }
+        .mobile-header .header-actions { display: flex; gap: 8px; }
 
         /* 主工具栏 */
         .toolbar {
@@ -63,10 +66,11 @@
             display: flex;
             align-items: center;
             gap:8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            box-shadow: var(--shadow);
             z-index: 10;
             flex-wrap: wrap;
             flex-shrink: 0;
+            transition: transform 0.3s ease;
         }
         .btn-group {
             display: flex;
@@ -144,57 +148,96 @@
         /* ================= 移动端专属样式 ================= */
         .mobile-mode .mobile-header { display: flex; }
         .mobile-mode .toolbar {
-            display: none; /* 默认折叠 */
+            display: none; 
             flex-direction: column;
             align-items: flex-start;
-            padding: 12px;
-            max-height: 65vh;
+            padding: 15px;
+            max-height: 70vh;
             overflow-y: auto;
             position: absolute;
-            top: 48px; 
+            top: 50px; 
             left: 0;
             right: 0;
-            background: var(--panel-bg);
+            background: rgba(var(--panel-bg), 0.95);
+            backdrop-filter: blur(10px);
             z-index: 10;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
             border-bottom: 2px solid var(--primary-color);
+            transform: translateY(-100%);
+            opacity: 0;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
         }
-        .mobile-mode .toolbar.show { display: flex; }
+        .mobile-mode .toolbar.show { 
+            display: flex; 
+            transform: translateY(0);
+            opacity: 1;
+        }
         .mobile-mode .btn-group {
             border-right: none;
             border-bottom: 1px solid var(--border-color);
             padding-right: 0;
-            padding-bottom: 10px;
-            margin-bottom: 10px;
+            padding-bottom: 12px;
+            margin-bottom: 12px;
             width: 100%;
-            justify-content: space-around;
+            justify-content: space-between;
         }
         .mobile-mode button {
             padding: 12px 16px;
-            font-size: 16px;
+            font-size: 15px;
             flex: 1;
-            min-width: 60px;
+            min-width: 70px;
+            text-align: center;
         }
+        .mobile-mode button:active { transform: scale(0.96); background-color: #e0e0e0; }
+        [data-theme="dark"] .mobile-mode button:active { background-color: #444; }
+        
         .mobile-mode .tool-settings {
             flex-direction: column;
             align-items: flex-start;
             width: 100%;
-            gap: 14px;
-            padding-bottom: 10px;
+            gap: 16px;
+            padding-bottom: 12px;
             border-bottom: 1px solid var(--border-color);
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
-        .mobile-mode .tool-settings label { display: flex; font-size: 15px; width: 100%; justify-content: space-between; }
-        .mobile-mode input[type="range"] { width: 100%; flex: 1; }
-        .mobile-mode input[type="color"] { width: 40px; height: 40px; }
+        .mobile-mode .tool-settings label { display: flex; font-size: 15px; width: 100%; justify-content: space-between; align-items: center; }
+        .mobile-mode input[type="range"] { width: 60%; flex: 1; }
+        .mobile-mode input[type="color"] { width: 44px; height: 44px; }
         .mobile-mode .placeholder-group {
             flex-wrap: wrap;
             width: 100%;
             border-left: none;
             padding-left: 0;
-            gap: 10px;
+            gap: 12px;
         }
         .mobile-mode .status-bar { font-size: 13px; padding: 6px 12px; }
+
+        /* 模态框样式 */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            color: var(--text-color);
+        }
+        .modal-header { font-size: 18px; font-weight: bold; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        .modal-body { font-size: 14px; line-height: 1.6; }
+        .modal-body ul { padding-left: 20px; margin: 10px 0; }
+        .modal-footer { margin-top: 20px; text-align: right; }
+        .modal-btn { padding: 8px 20px; background: var(--primary-color); color: white; border: none; border-radius: 4px; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -202,6 +245,7 @@
     <div class="mobile-header">
         <button onclick="toggleToolbar()" id="menuBtn">☰ 菜单</button>
         <div class="header-actions">
+            <button onclick="showHelp()">❓</button>
             <button onclick="saveImage()">💾</button>
             <button onclick="undo()">↩️</button>
             <button onclick="redo()">↪️</button>
@@ -216,6 +260,7 @@
             <button onclick="saveText()">📝导出文本</button>
             <button onclick="toggleDark()">🌓深色</button>
             <button onclick="toggleMobileMode()">📱适配</button>
+            <button onclick="showHelp()">❓说明</button>
         </div>
         <div class="btn-group">
             <button id="btnDraw" class="active" onclick="setMode('draw')">✏️画笔</button>
@@ -249,6 +294,7 @@
             <label>颜色: <input type="color" id="brushColor" value="#FF0000"></label>
             <label>粗细: <input type="range" id="brushSize" min="1" max="50" value="5"></label>
             <label>容差: <input type="range" id="tolerance" min="0" max="100" value="20"></label>
+            <label>缩放灵敏度: <input type="range" id="zoomSensitivity" min="0.5" max="3.0" step="0.1" value="1.0"></label>
             
             <div class="placeholder-group">
                 <label><input type="radio" name="phMode" value="char" checked onchange="togglePhMode()"> 字符占位</label>
@@ -275,6 +321,35 @@
     <div class="status-bar">
         <span id="statusText">就绪 | 双指缩放/平移 | B画笔 E橡皮 R矩形 W魔棒 H手抓</span>
         <span id="coordInfo">坐标:- |选区:0像素</span>
+    </div>
+
+    <!-- 帮助模态框 -->
+    <div class="modal-overlay" id="helpModal">
+        <div class="modal-content">
+            <div class="modal-header">使用说明</div>
+            <div class="modal-body">
+                <p><strong>基本操作：</strong></p>
+                <ul>
+                    <li><strong>PC端：</strong>鼠标左键绘图/选取，滚轮缩放，右键/手抓工具平移。</li>
+                    <li><strong>移动端：</strong>单指根据当前工具操作（如画笔绘图），<strong>双指捏合缩放</strong>，<strong>双指平移</strong>视图。</li>
+                </ul>
+                <p><strong>工具简介：</strong></p>
+                <ul>
+                    <li>✏️画笔/🧹橡皮：用于手动选取或取消选取区域。</li>
+                    <li>✨魔棒/🪣填充：根据颜色容差自动选取连通区域。</li>
+                    <li>⬜矩形/⭕椭圆/🖱️套索：几何形状选取。</li>
+                    <li>📝导出文本：支持导出为特定格式的像素数据或行信息。</li>
+                </ul>
+                <p><strong>快捷键：</strong></p>
+                <ul>
+                    <li>B:画笔, E:橡皮, R:矩形, W:魔棒, H:手抓</li>
+                    <li>Ctrl+Z:撤销, Ctrl+Y:重做, Ctrl+I:反选</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn" onclick="closeHelp()">我知道了</button>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -340,8 +415,12 @@
 
         function zoomAt(mouseX, mouseY, delta) {
             if (!originalImageData) return;
+            const sensitivity = parseFloat(document.getElementById('zoomSensitivity').value) || 1.0;
             const oldScale = viewScale;
-            viewScale = Math.max(0.1, Math.min(12, viewScale * (delta > 0 ? 0.9 : 1.1)));
+            // 灵敏度影响缩放步长
+            const factor = delta > 0 ? (1 - 0.1 * sensitivity) : (1 + 0.1 * sensitivity);
+            viewScale = Math.max(0.1, Math.min(12, viewScale * factor));
+            
             const wrapRect = document.getElementById('canvasWrap').getBoundingClientRect();
             viewX -= (mouseX - wrapRect.left) * (viewScale - oldScale) / oldScale;
             viewY -= (mouseY - wrapRect.top) * (viewScale - oldScale) / oldScale;
@@ -696,7 +775,12 @@
             } else if (e.touches.length >= 2) {
                 const dist = getTouchDist(e.touches[0], e.touches[1]);
                 const center = getTouchCenter(e.touches[0], e.touches[1]);
-                zoomAt(center.x, center.y, touchState.lastDist - dist);
+                
+                // 计算缩放增量并应用灵敏度
+                const sensitivity = parseFloat(document.getElementById('zoomSensitivity').value) || 1.0;
+                const delta = (touchState.lastDist - dist) * sensitivity;
+                
+                zoomAt(center.x, center.y, delta);
                 viewX += center.x - touchState.lastCenter.x;
                 viewY += center.y - touchState.lastCenter.y;
                 applyViewTransform();
@@ -765,10 +849,24 @@
             updateStatus(isMobile ? "已切换为移动端布局 (双指缩放/平移)" : "已切换为PC端布局");
         }
 
-        if (window.innerWidth < 768 || 'ontouchstart' in window) document.body.classList.add('mobile-mode');
+        // ================= 帮助说明系统 =================
+        function showHelp() {
+            document.getElementById('helpModal').style.display = 'flex';
+        }
+        function closeHelp() {
+            document.getElementById('helpModal').style.display = 'none';
+            localStorage.setItem('pixel_tool_help_seen', 'true');
+        }
+
+        // 首次使用检测
+        window.addEventListener('load', () => {
+            if (!localStorage.getItem('pixel_tool_help_seen')) {
+                setTimeout(showHelp, 500);
+            }
+            if (window.innerWidth < 768 || 'ontouchstart' in window) {
+                document.body.classList.add('mobile-mode');
+            }
+        });
     </script>
 </body>
 </html>
-
-
-
