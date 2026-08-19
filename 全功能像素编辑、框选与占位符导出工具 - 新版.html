@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>像素区域选取与多端适配工具</title>
+    <style>
+        :root {
+            --primary-color: #2196F3;
+            --bg-color: #f5f5f5;
+            --panel-bg: #ffffff;
+            --border-color: #ddd;
+            --text-color:#222;
+            --checker-light:#e0e0e0;
+            --checker-dark:#ccc;
+        }
+        [data-theme="dark"]{
+            --bg-color:#1e1e1e;
+            --panel-bg:#2d2d2d;
+            --border-color:#444;
+            --text-color:#eee;
+            --checker-light:#3a3a3a;
+            --checker-dark:#2a2a2a;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color:var(--text-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 移动端专属顶部Header */
+        .mobile-header {
+            display: none;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 12px;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 11;
+            flex-shrink: 0;
+        }
+        .mobile-header button {
+            padding: 8px 12px;
+            font-size: 16px;
+            background: var(--panel-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .mobile-header .header-actions { display: flex; gap: 6px; }
+
+        /* 主工具栏 */
+        .toolbar {
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding:8px 12px;
+            display: flex;
+            align-items: center;
+            gap:8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            z-index: 10;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .btn-group {
+            display: flex;
+            gap:6px;
+            border-right: 1px solid var(--border-color);
+            padding-right:10px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding:5px 10px;
+            border: 1px solid var(--border-color);
+            background-color: var(--panel-bg);
+            color:var(--text-color);
+            border-radius:4px;
+            cursor: pointer;
+            font-size:13px;
+            transition: all 0.18s;
+            white-space: nowrap;
+        }
+        button:hover { background-color: #eef5ff; border-color: var(--primary-color); color: var(--primary-color); }
+        [data-theme="dark"] button:hover { background-color: #1e3a5f; }
+        button.active { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        input[type="file"] { display: none; }
+        
+        .tool-settings {
+            display: flex;
+            align-items: center;
+            gap:8px;
+            font-size:13px;
+            flex-wrap: wrap;
+        }
+        .tool-settings label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+        input[type="color"] { width:28px; height:28px; border:none; padding:0; cursor:pointer; border-radius: 3px; flex-shrink: 0; }
+        input[type="range"]{width:80px;}
+        input[type="text"]{ padding:3px 5px; border:1px solid var(--border-color); border-radius:3px; background:var(--panel-bg); color:var(--text-color); width:45px; font-size:12px; }
+        input[type="radio"] { cursor: pointer; }
+        input:disabled { opacity: 0.4; cursor: not-allowed; }
+        select{ padding:4px 6px; border:1px solid var(--border-color); background:var(--panel-bg); color:var(--text-color); border-radius:3px; font-size:12px; }
+        
+        .workspace {
+            flex: 1 1 auto;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            background-color: var(--checker-light);
+            background-image: 
+                linear-gradient(45deg, var(--checker-dark) 25%, transparent 25%), 
+                linear-gradient(-45deg, var(--checker-dark) 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, var(--checker-dark) 75%), 
+                linear-gradient(-45deg, transparent 75%, var(--checker-dark) 75%);
+            background-size:20px 20px;
+            background-position:0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        .canvas-wrap{ position: absolute; left: 0; top: 0; transform-origin: 0 0; width: max-content; height: max-content; }
+        canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: transparent; box-shadow: 0 0 10px rgba(0,0,0,0.25); }
+        #gridCanvas{ position: absolute; top: 0; left: 0; pointer-events: none; image-rendering: pixelated; }
+        
+        .status-bar {
+            background-color: var(--panel-bg);
+            border-top:1px solid var(--border-color);
+            padding:4px 12px;
+            font-size:12px;
+            color:#888;
+            display:flex;
+            justify-content:space-between;
+            flex-wrap:wrap;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .loading-overlay { position:absolute; top:0; left:0; right:0; bottom:0; background:rgba(255,255,255,0.75); display:none; justify-content:center; align-items:center; z-index:100; font-size:17px; color:var(--primary-color); }
+        [data-theme="dark"] .loading-overlay { background: rgba(30,30,30,0.75); }
+        .empty-tip { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #999; font-size: 16px; pointer-events: none; user-select: none; }
+        .placeholder-group { display: flex; align-items: center; gap: 6px; padding-left: 8px; border-left: 1px solid var(--border-color); }
+
+        /* ================= 移动端专属样式 ================= */
+        .mobile-mode .mobile-header { display: flex; }
+        .mobile-mode .toolbar {
+            display: none; /* 默认折叠 */
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 12px;
+            max-height: 65vh;
+            overflow-y: auto;
+            position: absolute;
+            top: 48px; 
+            left: 0;
+            right: 0;
+            background: var(--panel-bg);
+            z-index: 10;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-bottom: 2px solid var(--primary-color);
+        }
+        .mobile-mode .toolbar.show { display: flex; }
+        .mobile-mode .btn-group {
+            border-right: none;
+            border-bottom: 1px solid var(--border-color);
+            padding-right: 0;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+            width: 100%;
+            justify-content: space-around;
+        }
+        .mobile-mode button {
+            padding: 12px 16px;
+            font-size: 16px;
+            flex: 1;
+            min-width: 60px;
+        }
+        .mobile-mode .tool-settings {
+            flex-direction: column;
+            align-items: flex-start;
+            width: 100%;
+            gap: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 10px;
+        }
+        .mobile-mode .tool-settings label { display: flex; font-size: 15px; width: 100%; justify-content: space-between; }
+        .mobile-mode input[type="range"] { width: 100%; flex: 1; }
+        .mobile-mode input[type="color"] { width: 40px; height: 40px; }
+        .mobile-mode .placeholder-group {
+            flex-wrap: wrap;
+            width: 100%;
+            border-left: none;
+            padding-left: 0;
+            gap: 10px;
+        }
+        .mobile-mode .status-bar { font-size: 13px; padding: 6px 12px; }
+    </style>
+</head>
+<body>
+    <!-- 移动端专属顶部Header -->
+    <div class="mobile-header">
+        <button onclick="toggleToolbar()" id="menuBtn">☰ 菜单</button>
+        <div class="header-actions">
+            <button onclick="saveImage()">💾</button>
+            <button onclick="undo()">↩️</button>
+            <button onclick="redo()">↪️</button>
+        </div>
+    </div>
+
+    <div class="toolbar" id="mainToolbar">
+        <div class="btn-group">
+            <button onclick="document.getElementById('imgInput').click()">📂打开图片</button>
+            <button onclick="document.getElementById('txtInput').click()">📄打开文本</button>
+            <button onclick="saveImage()">💾存图</button>
+            <button onclick="saveText()">📝导出文本</button>
+            <button onclick="toggleDark()">🌓深色</button>
+            <button onclick="toggleMobileMode()">📱适配</button>
+        </div>
+        <div class="btn-group">
+            <button id="btnDraw" class="active" onclick="setMode('draw')">✏️画笔</button>
+            <button id="btnErase" onclick="setMode('erase')">🧹橡皮</button>
+            <button id="btnRect" onclick="setMode('rect')">⬜矩形</button>
+            <button id="btnEllipse" onclick="setMode('ellipse')">⭕椭圆</button>
+            <button id="btnLasso" onclick="setMode('lasso')">🖱️套索</button>
+            <button id="btnWand" onclick="setMode('wand')">✨魔棒</button>
+            <button id="btnBucket" onclick="setMode('bucket')">🪣填充</button>
+            <button id="btnPick" onclick="setMode('pick')">💉吸管</button>
+            <button id="btnHand" onclick="setMode('hand')">🤚手抓</button>
+        </div>
+        <div class="btn-group">
+            <button onclick="undo()">↩️撤销</button>
+            <button onclick="redo()">↪️重做</button>
+            <select id="selCombineMode">
+                <option value="add">🟢新增选区</option>
+                <option value="sub">🔴减去选区</option>
+                <option value="inter">🔵交集</option>
+            </select>
+            <button onclick="invertSelection()">🔄反选</button>
+            <button onclick="clearMask()">🗑️清除</button>
+        </div>
+        <div class="btn-group">
+            <button onclick="maskGrow()">➕扩展</button>
+            <button onclick="maskShrink()">➖收缩</button>
+            <button onclick="maskFeather()">💨羽化</button>
+            <button onclick="toggleGrid()">📐网格</button>
+        </div>
+        <div class="tool-settings">
+            <label>颜色: <input type="color" id="brushColor" value="#FF0000"></label>
+            <label>粗细: <input type="range" id="brushSize" min="1" max="50" value="5"></label>
+            <label>容差: <input type="range" id="tolerance" min="0" max="100" value="20"></label>
+            
+            <div class="placeholder-group">
+                <label><input type="radio" name="phMode" value="char" checked onchange="togglePhMode()"> 字符占位</label>
+                <input type="text" id="placeholderChar" value="X">
+                <label><input type="radio" name="phMode" value="color" onchange="togglePhMode()"> 颜色占位</label>
+                <input type="color" id="placeholderColor" value="#ff0000" disabled onchange="render()">
+                <label><input type="radio" name="phMode" value="row" onchange="togglePhMode()"> 行像素信息</label>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="imgInput" accept="image/*" onchange="handleImageUpload(this)">
+    <input type="file" id="txtInput" accept=".txt" onchange="handleTextUpload(this)">
+
+    <div class="workspace" id="workspace">
+        <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="mainCanvas"></canvas>
+            <canvas id="gridCanvas"></canvas>
+        </div>
+        <div class="empty-tip" id="emptyTip">请打开图片或文本文件开始编辑</div>
+        <div id="loading" class="loading-overlay">处理中...</div>
+    </div>
+
+    <div class="status-bar">
+        <span id="statusText">就绪 | 双指缩放/平移 | B画笔 E橡皮 R矩形 W魔棒 H手抓</span>
+        <span id="coordInfo">坐标:- |选区:0像素</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const gridCanvas = document.getElementById('gridCanvas');
+        const gridCtx = gridCanvas.getContext('2d');
+        const workspace = document.getElementById('workspace');
+        const maskCanvas = document.createElement('canvas');
+        const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
+        let originalImageData = null, mask = null, imgWidth = 0, imgHeight = 0;
+        let viewScale = 1, viewX = 0, viewY = 0, showGrid = false;
+        let undoStack = [], redoStack = [], MAX_HIST = 60;
+        let mode = 'draw', isDrawing = false, lastX = 0, lastY = 0;
+        let rectStart = null, isRecting = false, lassoPoints = [];
+        let handDrag = false, handLast = { x: 0, y: 0 };
+
+        // 多点触控状态
+        let touchState = { isPinching: false, lastDist: 0, lastCenter: { x: 0, y: 0 } };
+
+        function toggleToolbar() {
+            document.getElementById('mainToolbar').classList.toggle('show');
+        }
+
+        function togglePhMode() {
+            const m = document.querySelector('input[name="phMode"]:checked').value;
+            document.getElementById('placeholderChar').disabled = (m !== 'char');
+            document.getElementById('placeholderColor').disabled = (m !== 'color');
+            render();
+        }
+
+        function initCanvas(img) {
+            imgWidth = img.naturalWidth || img.width;
+            imgHeight = img.naturalHeight || img.height;
+            [canvas, maskCanvas, gridCanvas].forEach(c => { c.width = imgWidth; c.height = imgHeight; });
+            gridCanvas.style.width = imgWidth + 'px';
+            gridCanvas.style.height = imgHeight + 'px';
+
+            ctx.clearRect(0, 0, imgWidth, imgHeight);
+            ctx.drawImage(img, 0, 0);
+            originalImageData = ctx.getImageData(0, 0, imgWidth, imgHeight);
+            mask = new Uint8Array(imgWidth * imgHeight).fill(0);
+            undoStack = []; redoStack = [];
+            document.getElementById('emptyTip').style.display = 'none';
+
+            requestAnimationFrame(() => { centerCanvas(); render(); });
+        }
+
+        function centerCanvas() {
+            const wsW = workspace.clientWidth, wsH = workspace.clientHeight;
+            if (!wsW || !wsH || !imgWidth || !imgHeight) return;
+            viewScale = Math.min((wsW * 0.9) / imgWidth, (wsH * 0.9) / imgHeight, 1);
+            viewScale = Math.max(0.05, viewScale);
+            viewX = (wsW - imgWidth * viewScale) / 2;
+            viewY = (wsH - imgHeight * viewScale) / 2;
+            applyViewTransform();
+        }
+
+        function applyViewTransform() {
+            document.getElementById('canvasWrap').style.transform = `translate(${viewX}px, ${viewY}px) scale(${viewScale})`;
+        }
+
+        function zoomAt(mouseX, mouseY, delta) {
+            if (!originalImageData) return;
+            const oldScale = viewScale;
+            viewScale = Math.max(0.1, Math.min(12, viewScale * (delta > 0 ? 0.9 : 1.1)));
+            const wrapRect = document.getElementById('canvasWrap').getBoundingClientRect();
+            viewX -= (mouseX - wrapRect.left) * (viewScale - oldScale) / oldScale;
+            viewY -= (mouseY - wrapRect.top) * (viewScale - oldScale) / oldScale;
+            applyViewTransform();
+            drawGrid();
+        }
+
+        function render() {
+            if (!originalImageData) return;
+            ctx.putImageData(originalImageData, 0, 0);
+            const phRgb = hexToRgb(document.getElementById('placeholderColor').value);
+            const mImg = maskCtx.createImageData(imgWidth, imgHeight);
+            const d = mImg.data;
+            let selCnt = 0;
+            for (let i = 0; i < mask.length; i++) {
+                if (mask[i]) {
+                    selCnt++;
+                    const idx = i * 4;
+                    d[idx] = phRgb.r; d[idx + 1] = phRgb.g; d[idx + 2] = phRgb.b; d[idx + 3] = 80;
+                }
+            }
+            maskCtx.putImageData(mImg, 0, 0);
+            ctx.drawImage(maskCanvas, 0, 0);
+            updateSelectionInfo(selCnt);
+            drawGrid();
+        }
+
+        function drawGrid() {
+            gridCtx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+            if (!showGrid || viewScale < 4) return;
+            gridCtx.strokeStyle = 'rgba(80,80,80,0.35)';
+            gridCtx.lineWidth = 1 / viewScale;
+            gridCtx.beginPath();
+            for (let x = 0; x <= imgWidth; x++) { gridCtx.moveTo(x + 0.5, 0); gridCtx.lineTo(x + 0.5, imgHeight); }
+            for (let y = 0; y <= imgHeight; y++) { gridCtx.moveTo(0, y + 0.5); gridCtx.lineTo(imgWidth, y + 0.5); }
+            gridCtx.stroke();
+        }
+
+        function toggleGrid() { showGrid = !showGrid; render(); }
+
+        function handleImageUpload(input) {
+            const file = input.files[0]; if (!file) return;
+            showLoading(true);
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => { initCanvas(img); showLoading(false); updateStatus("已加载图片: " + file.name); };
+                img.onerror = () => { showLoading(false); updateStatus("图片加载失败"); };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file); input.value = '';
+        }
+
+        function handleTextUpload(input) {
+            const file = input.files[0]; if (!file) return;
+            showLoading(true);
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try { parseTextToImage(e.target.result); updateStatus("已从文本还原: " + file.name); } 
+                catch (err) { updateStatus("解析错误: " + err.message); } 
+                finally { showLoading(false); }
+            };
+            reader.readAsText(file); input.value = '';
+        }
+
+        function parseTextToImage(text) {
+            text = text.replace(/^\uFEFF/, '');
+            let pixelStr = text.replace(/[\r\n]+/g, ';').trim().replace(/;+/g, ';').replace(/^;|;$/g, '');
+            const pixels = pixelStr.split(';');
+            if (pixels.length < 1) throw new Error("文件内容为空");
+            const header = pixels[0].split(',');
+            const w = parseInt(header[0]), h = parseInt(header[1]);
+            if (isNaN(w) || isNaN(h)) throw new Error("头部宽高解析失败");
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w; tempCanvas.height = h;
+            const tCtx = tempCanvas.getContext('2d');
+            const imgData = tCtx.createImageData(w, h);
+            const data = imgData.data;
+            const phChar = document.getElementById('placeholderChar').value || 'X';
+
+            for (let i = 0; i < w * h; i++) {
+                const p = (pixels[i + 1] || '').split(',');
+                const idx = i * 4;
+                if (p.length >= 3 && !isNaN(parseInt(p[0])) && p[0] !== phChar) {
+                    data[idx] = parseInt(p[0]); data[idx + 1] = parseInt(p[1]); data[idx + 2] = parseInt(p[2]); data[idx + 3] = 255;
+                } else {
+                    data[idx] = 0; data[idx + 1] = 0; data[idx + 2] = 0; data[idx + 3] = 255;
+                }
+            }
+            tCtx.putImageData(imgData, 0, 0);
+            const img = new Image();
+            img.onload = () => initCanvas(img);
+            img.src = tempCanvas.toDataURL();
+        }
+
+        function saveText() {
+            if (!originalImageData) return updateStatus("请先加载图片");
+            showLoading(true);
+            setTimeout(() => {
+                const phMode = document.querySelector('input[name="phMode"]:checked').value;
+                let content = "";
+                if (phMode === 'row') {
+                    const lines = [];
+                    for (let y = 0; y < imgHeight; y++) {
+                        let segments = [], currentSeg = null;
+                        for (let x = 0; x < imgWidth; x++) {
+                            const idx = y * imgWidth + x;
+                            if (mask[idx]) {
+                                if (!currentSeg) currentSeg = { startX: x, pixels: [] };
+                                const i = idx * 4;
+                                currentSeg.pixels.push(`${originalImageData.data[i]},${originalImageData.data[i+1]},${originalImageData.data[i+2]}`);
+                            } else if (currentSeg) { segments.push(currentSeg); currentSeg = null; }
+                        }
+                        if (currentSeg) segments.push(currentSeg);
+                        if (segments.length === 0) { lines.push(`${y}: no`); } 
+                        else {
+                            let lineStr = `${y}: ${segments[0].startX}: `;
+                            for (let i = 0; i < segments.length; i++) {
+                                lineStr += segments[i].pixels.join(' ');
+                                if (i < segments.length - 1) lineStr += ' '.repeat(Math.max(1, segments[i+1].startX - (segments[i].startX + segments[i].pixels.length)));
+                            }
+                            lines.push(lineStr);
+                        }
+                    }
+                    content = lines.join("\n");
+                } else {
+                    const placeholder = phMode === 'char' 
+                        ? `${document.getElementById('placeholderChar').value || 'X'},${document.getElementById('placeholderChar').value || 'X'},${document.getElementById('placeholderChar').value || 'X'}`
+                        : (() => { const rgb = hexToRgb(document.getElementById('placeholderColor').value); return `${rgb.r},${rgb.g},${rgb.b}`; })();
+                    const curData = originalImageData.data;
+                    const pixels = [];
+                    for (let i = 0; i < mask.length; i++) {
+                        const idx = i * 4;
+                        pixels.push(mask[i] === 1 ? `${curData[idx]},${curData[idx+1]},${curData[idx+2]}` : placeholder);
+                    }
+                    content = `${imgWidth},${imgHeight}\n${pixels.join(';')}`;
+                }
+                downloadBlob(new Blob([content], { type: 'text/plain' }), "pixel_data_export.txt");
+                showLoading(false); updateStatus("导出完成");
+            }, 50);
+        }
+
+        function saveImage() {
+            if (!originalImageData) return updateStatus("请先加载图片");
+            const link = document.createElement('a');
+            link.download = 'edited_image.png'; link.href = canvas.toDataURL('image/png'); link.click();
+            updateStatus("图片已保存");
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        }
+
+        function getCanvasPoint(evt) {
+            const rect = document.getElementById('canvasWrap').getBoundingClientRect();
+            let cx, cy;
+            if (evt.touches && evt.touches.length > 0) { cx = evt.touches[0].clientX; cy = evt.touches[0].clientY; }
+            else if (evt.changedTouches && evt.changedTouches.length > 0) { cx = evt.changedTouches[0].clientX; cy = evt.changedTouches[0].clientY; }
+            else { cx = evt.clientX; cy = evt.clientY; }
+            return { x: Math.round((cx - rect.left) / viewScale), y: Math.round((cy - rect.top) / viewScale) };
+        }
+
+        function setMode(newMode) {
+            mode = newMode;
+            document.querySelectorAll('.toolbar button').forEach(b => b.classList.remove('active'));
+            const btnMap = { draw:'btnDraw', erase:'btnErase', rect:'btnRect', ellipse:'btnEllipse', lasso:'btnLasso', wand:'btnWand', bucket:'btnBucket', pick:'btnPick', hand:'btnHand' };
+            if (btnMap[newMode]) document.getElementById(btnMap[newMode]).classList.add('active');
+            canvas.style.cursor = ({ hand:'grab', pick:'cell', wand:'crosshair', bucket:'crosshair', lasso:'crosshair' })[newMode] || 'crosshair';
+        }
+
+        function magicWand(sx, sy, tolerance) {
+            if (sx < 0 || sx >= imgWidth || sy < 0 || sy >= imgHeight) return new Uint8Array(imgWidth * imgHeight).fill(0);
+            const src = originalImageData.data;
+            const out = new Uint8Array(imgWidth * imgHeight).fill(0);
+            const startIdx = (sy * imgWidth + sx) * 4;
+            const sr = src[startIdx], sg = src[startIdx+1], sb = src[startIdx+2];
+            const stack = [[sx, sy]]; out[sy * imgWidth + sx] = 1;
+            while (stack.length > 0) {
+                const [x, y] = stack.pop();
+                for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                    const nx = x + dx, ny = y + dy;
+                    if (nx < 0 || nx >= imgWidth || ny < 0 || ny >= imgHeight) continue;
+                    const pi = ny * imgWidth + nx;
+                    if (out[pi]) continue;
+                    const i = pi * 4;
+                    if (Math.max(Math.abs(src[i]-sr), Math.abs(src[i+1]-sg), Math.abs(src[i+2]-sb)) <= tolerance) {
+                        out[pi] = 1; stack.push([nx, ny]);
+                    }
+                }
+            }
+            return out;
+        }
+
+        function combineMask(newMask) {
+            const cm = document.getElementById('selCombineMode').value;
+            for (let i = 0; i < mask.length; i++) {
+                if (cm === 'add') mask[i] = mask[i] || newMask[i];
+                else if (cm === 'sub') mask[i] = mask[i] && !newMask[i];
+                else if (cm === 'inter') mask[i] = mask[i] && newMask[i];
+            }
+        }
+
+        function maskGrow() {
+            if (!mask) return; saveSnapshot();
+            const nm = new Uint8Array(imgWidth * imgHeight).fill(0);
+            for (let y = 1; y < imgHeight - 1; y++) for (let x = 1; x < imgWidth - 1; x++) {
+                const p = y * imgWidth + x;
+                if (mask[p] || mask[p-1] || mask[p+1] || mask[p-imgWidth] || mask[p+imgWidth]) nm[p] = 1;
+            }
+            mask = nm; render(); updateStatus("选区已扩展");
+        }
+
+        function maskShrink() {
+            if (!mask) return; saveSnapshot();
+            const nm = new Uint8Array(imgWidth * imgHeight).fill(0);
+            for (let y = 1; y < imgHeight - 1; y++) for (let x = 1; x < imgWidth - 1; x++) {
+                const p = y * imgWidth + x;
+                if (mask[p] && mask[p-1] && mask[p+1] && mask[p-imgWidth] && mask[p+imgWidth]) nm[p] = 1;
+            }
+            mask = nm; render(); updateStatus("选区已收缩");
+        }
+
+        function maskFeather() {
+            if (!mask) return; saveSnapshot();
+            const nm = new Uint8Array(imgWidth * imgHeight).fill(0);
+            for (let y = 2; y < imgHeight - 2; y++) for (let x = 2; x < imgWidth - 2; x++) {
+                let cnt = 0;
+                for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) cnt += mask[(y+dy)*imgWidth + (x+dx)] || 0;
+                nm[y * imgWidth + x] = cnt > 12 ? 1 : 0;
+            }
+            mask = nm; render(); updateStatus("选区羽化完成");
+        }
+
+        function drawLine(x1, y1, x2, y2) {
+            const size = parseInt(document.getElementById('brushSize').value);
+            const r = size / 2;
+            const minX = Math.max(0, Math.floor(Math.min(x1, x2) - r)), maxX = Math.min(imgWidth - 1, Math.ceil(Math.max(x1, x2) + r));
+            const minY = Math.max(0, Math.floor(Math.min(y1, y2) - r)), maxY = Math.min(imgHeight - 1, Math.ceil(Math.max(y1, y2) + r));
+            const dx = x2 - x1, dy = y2 - y1, lenSq = dx * dx + dy * dy;
+            const val = (mode === 'erase') ? 0 : 1;
+            for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+                let distSq = lenSq === 0 ? (x - x1) ** 2 + (y - y1) ** 2 : (() => {
+                    let t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / lenSq));
+                    return (x - (x1 + t * dx)) ** 2 + (y - (y1 + t * dy)) ** 2;
+                })();
+                if (distSq <= r * r) mask[y * imgWidth + x] = val;
+            }
+        }
+
+        function pointInPolygon(px, py, pts) {
+            let inside = false;
+            for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+                const vi = pts[i], vj = pts[j];
+                if (((vi.y > py) !== (vj.y > py)) && (px < (vj.x - vi.x) * (py - vi.y) / (vj.y - vi.y) + vi.x)) inside = !inside;
+            }
+            return inside;
+        }
+
+        function pointerDown(e) {
+            e.preventDefault(); if (!originalImageData) return;
+            const pt = getCanvasPoint(e);
+            if (mode === 'hand') { handDrag = true; handLast = { x: e.clientX || e.touches[0].clientX, y: e.clientY || e.touches[0].clientY }; canvas.style.cursor = 'grabbing'; return; }
+            if (mode === 'draw' || mode === 'erase') { saveSnapshot(); isDrawing = true; lastX = pt.x; lastY = pt.y; drawLine(pt.x, pt.y, pt.x, pt.y); render(); }
+            else if (mode === 'rect' || mode === 'ellipse') { saveSnapshot(); isRecting = true; rectStart = pt; }
+            else if (mode === 'lasso') { saveSnapshot(); isDrawing = true; lassoPoints = [pt]; }
+            else if (mode === 'wand') { saveSnapshot(); combineMask(magicWand(pt.x, pt.y, parseInt(document.getElementById('tolerance').value))); render(); updateStatus("魔棒选区完成"); }
+            else if (mode === 'pick') {
+                if (pt.x < 0 || pt.x >= imgWidth || pt.y < 0 || pt.y >= imgHeight) return;
+                const idx = (pt.y * imgWidth + pt.x) * 4;
+                document.getElementById('brushColor').value = rgbToHex(originalImageData.data[idx], originalImageData.data[idx+1], originalImageData.data[idx+2]);
+            }
+            else if (mode === 'bucket') { saveSnapshot(); combineMask(magicWand(pt.x, pt.y, parseInt(document.getElementById('tolerance').value))); render(); updateStatus("连通区域已加入选区"); }
+        }
+
+        function pointerMove(e) {
+            e.preventDefault(); if (!originalImageData) return;
+            const pt = getCanvasPoint(e); updateCoordInfo(pt.x, pt.y);
+            if (mode === 'hand' && handDrag) {
+                const cx = e.clientX || e.touches[0].clientX, cy = e.clientY || e.touches[0].clientY;
+                viewX += cx - handLast.x; viewY += cy - handLast.y;
+                handLast = { x: cx, y: cy }; applyViewTransform(); return;
+            }
+            if ((mode === 'draw' || mode === 'erase') && isDrawing) { drawLine(lastX, lastY, pt.x, pt.y); lastX = pt.x; lastY = pt.y; render(); }
+            else if (mode === 'lasso' && isDrawing) {
+                lassoPoints.push(pt); render();
+                ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#0066ff'; ctx.lineWidth = 2 / viewScale;
+                ctx.beginPath(); lassoPoints.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.closePath(); ctx.stroke(); ctx.restore();
+            }
+            else if ((mode === 'rect' || mode === 'ellipse') && isRecting) {
+                render(); ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#0066ff'; ctx.lineWidth = 2 / viewScale;
+                const x1 = Math.max(0, Math.min(rectStart.x, pt.x)), y1 = Math.max(0, Math.min(rectStart.y, pt.y));
+                const x2 = Math.min(imgWidth, Math.max(rectStart.x, pt.x)), y2 = Math.min(imgHeight, Math.max(rectStart.y, pt.y));
+                if (mode === 'rect') ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+                else { ctx.beginPath(); ctx.ellipse((x1+x2)/2, (y1+y2)/2, (x2-x1)/2, (y2-y1)/2, 0, 0, Math.PI*2); ctx.stroke(); }
+                ctx.restore();
+            }
+        }
+
+        function pointerUp(e) {
+            e.preventDefault(); if (!originalImageData) return;
+            const pt = getCanvasPoint(e);
+            if (mode === 'hand') { handDrag = false; canvas.style.cursor = 'grab'; return; }
+            if (mode === 'draw' || mode === 'erase') isDrawing = false;
+            else if ((mode === 'rect' || mode === 'ellipse') && isRecting) {
+                isRecting = false;
+                const x1 = Math.max(0, Math.min(rectStart.x, pt.x)), y1 = Math.max(0, Math.min(rectStart.y, pt.y));
+                const x2 = Math.min(imgWidth, Math.max(rectStart.x, pt.x)), y2 = Math.min(imgHeight, Math.max(rectStart.y, pt.y));
+                const nm = new Uint8Array(imgWidth * imgHeight).fill(0);
+                if (mode === 'rect') {
+                    for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) nm[y * imgWidth + x] = 1;
+                } else {
+                    const cx = (x1+x2)/2, cy = (y1+y2)/2, rx = Math.abs(x2-x1)/2, ry = Math.abs(y2-y1)/2;
+                    for (let y = 0; y < imgHeight; y++) for (let x = 0; x < imgWidth; x++) if (((x-cx)/rx)**2 + ((y-cy)/ry)**2 <= 1) nm[y * imgWidth + x] = 1;
+                }
+                combineMask(nm); render();
+            }
+            else if (mode === 'lasso' && isDrawing) {
+                isDrawing = false;
+                if (lassoPoints.length >= 3) {
+                    const nm = new Uint8Array(imgWidth * imgHeight).fill(0);
+                    for (let y = 0; y < imgHeight; y++) for (let x = 0; x < imgWidth; x++) if (pointInPolygon(x, y, lassoPoints)) nm[y * imgWidth + x] = 1;
+                    combineMask(nm);
+                }
+                lassoPoints = []; render();
+            }
+        }
+
+        // ================= 触摸事件处理 (支持双指缩放/平移) =================
+        function getTouchDist(t1, t2) { return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY); }
+        function getTouchCenter(t1, t2) { return { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 }; }
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 1) {
+                touchState.isPinching = false;
+                pointerDown(e);
+            } else if (e.touches.length >= 2) {
+                touchState.isPinching = true;
+                isDrawing = false; isRecting = false; handDrag = false; // 中断单指操作
+                touchState.lastDist = getTouchDist(e.touches[0], e.touches[1]);
+                touchState.lastCenter = getTouchCenter(e.touches[0], e.touches[1]);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 1 && !touchState.isPinching) {
+                pointerMove(e);
+            } else if (e.touches.length >= 2) {
+                const dist = getTouchDist(e.touches[0], e.touches[1]);
+                const center = getTouchCenter(e.touches[0], e.touches[1]);
+                zoomAt(center.x, center.y, touchState.lastDist - dist);
+                viewX += center.x - touchState.lastCenter.x;
+                viewY += center.y - touchState.lastCenter.y;
+                applyViewTransform();
+                touchState.lastDist = dist;
+                touchState.lastCenter = center;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            if (e.touches.length < 2) touchState.isPinching = false;
+            if (e.touches.length === 0) pointerUp(e);
+        }, { passive: false });
+
+        // PC端鼠标事件
+        canvas.addEventListener('mousedown', pointerDown);
+        canvas.addEventListener('mousemove', pointerMove);
+        window.addEventListener('mouseup', pointerUp);
+        workspace.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY); }, { passive: false });
+
+        window.addEventListener('resize', () => { if (originalImageData) centerCanvas(); });
+
+        window.addEventListener('keydown', (ev) => {
+            if (ev.ctrlKey && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
+            if (ev.ctrlKey && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
+            if (ev.ctrlKey && ev.key.toLowerCase() === 'i') { ev.preventDefault(); invertSelection(); }
+            const keyMap = { 'b':'draw', 'e':'erase', 'r':'rect', 'w':'wand', 'h':'hand', 'i':'pick' };
+            if (keyMap[ev.key.toLowerCase()]) setMode(keyMap[ev.key.toLowerCase()]);
+        });
+
+        function saveSnapshot() {
+            if (!mask) return;
+            undoStack.push(new Uint8Array(mask));
+            if (undoStack.length > MAX_HIST) undoStack.shift();
+            redoStack.length = 0;
+        }
+        function undo() { if (!undoStack.length) return; redoStack.push(new Uint8Array(mask)); mask = undoStack.pop(); render(); updateStatus("已撤销"); }
+        function redo() { if (!redoStack.length) return; undoStack.push(new Uint8Array(mask)); mask = redoStack.pop(); render(); updateStatus("已重做"); }
+        function invertSelection() { if (!mask) return; saveSnapshot(); for (let i = 0; i < mask.length; i++) mask[i] = 1 - mask[i]; render(); updateStatus("已反选"); }
+        function clearMask() { if (!originalImageData) return; saveSnapshot(); mask.fill(0); render(); updateStatus("已清除选区"); }
+
+        function updateStatus(msg) { document.getElementById('statusText').textContent = msg; }
+        function updateSelectionInfo(count) { document.getElementById('coordInfo').textContent = `选区: ${count} 像素 | 尺寸: ${imgWidth}×${imgHeight}`; }
+        function updateCoordInfo(x, y) {
+            if (!originalImageData || x < 0 || x >= imgWidth || y < 0 || y >= imgHeight) { document.getElementById('coordInfo').textContent = "坐标: 超出范围"; return; }
+            const idx = (y * imgWidth + x) * 4, d = originalImageData.data;
+            document.getElementById('coordInfo').textContent = `坐标: (${x}, ${y}) | RGB: ${d[idx]},${d[idx+1]},${d[idx+2]} | ${mask[y * imgWidth + x] ? "已选" : "未选"}`;
+        }
+
+        function rgbToHex(r, g, b) { return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase(); }
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 255, g: 0, b: 0 };
+        }
+
+        function showLoading(show) { document.getElementById('loading').style.display = show ? 'flex' : 'none'; }
+        function toggleDark() {
+            const root = document.documentElement;
+            root.getAttribute('data-theme') === 'dark' ? root.removeAttribute('data-theme') : root.setAttribute('data-theme', 'dark');
+        }
+
+        function toggleMobileMode() {
+            document.body.classList.toggle('mobile-mode');
+            const isMobile = document.body.classList.contains('mobile-mode');
+            if (isMobile) document.getElementById('mainToolbar').classList.remove('show');
+            updateStatus(isMobile ? "已切换为移动端布局 (双指缩放/平移)" : "已切换为PC端布局");
+        }
+
+        if (window.innerWidth < 768 || 'ontouchstart' in window) document.body.classList.add('mobile-mode');
+    </script>
+</body>
+</html>
+
+
+
